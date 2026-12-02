@@ -87,7 +87,9 @@
     selectedQty = qty;
     selectedPrice = price;
     if (summaryQtyLabel) {
-      summaryQtyLabel.textContent = qty === 2 ? 'قطعتين (Spray Mop)' : 'قطعة واحدة (Spray Mop)';
+      summaryQtyLabel.textContent = qty === 2
+        ? 'قطعتين (Spray Mop) + 4 فوط مايكرو فايبر هدية'
+        : 'قطعة واحدة (Spray Mop) + 2 فوطة مايكرو فايبر هدية';
     }
     if (summaryTotalPrice) {
       summaryTotalPrice.textContent = `${price} ج.م`;
@@ -285,7 +287,7 @@
           <div>الاسم: ${name}</div>
           <div>الموبايل: ${phone}</div>
           <div>المحافظة: ${city}</div>
-          <div>الكمية: ${selectedQty === 2 ? 'قطعتين' : 'قطعة واحدة'} — الإجمالي: ${selectedPrice} ج.م (شحن مجاني)</div>
+          <div>الكمية: ${selectedQty === 2 ? 'قطعتين + 4 فوط مايكرو فايبر هدية' : 'قطعة واحدة + 2 فوطة مايكرو فايبر هدية'} — الإجمالي: ${selectedPrice} ج.م (شحن مجاني)</div>
         `;
       } catch (err) {
         showError(err.message || 'تعذر إرسال الطلب، حاولي تاني.');
