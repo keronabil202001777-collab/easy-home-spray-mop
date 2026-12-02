@@ -44,6 +44,7 @@ module.exports = async function handler(req, res) {
           shippingCost: 0,
           productName: PRODUCT_NAME_AR,
           adset: record.adset,
+          customerReference: `MISSING-${record.phone}`,
           metadata: 'Abandoned Lead'
         })
       ]);

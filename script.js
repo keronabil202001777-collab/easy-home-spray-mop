@@ -116,34 +116,56 @@
   let orderSubmitted = false;
   let initiatedCheckout = false;
 
-  function scheduleAbandonedLeadCapture() {
+  let lastSentSignature = '';
+
+  function buildAbandonedPayload() {
+    const phone = phoneInput ? phoneInput.value : '';
+    if (!isValidEgyptPhone(phone)) return null;
+    const tracking = getTrackingParams();
+    return {
+      name: nameInput ? nameInput.value.trim() : '',
+      phone: normalizeEgyptPhone(phone),
+      city: cityInput ? cityInput.value : '',
+      address: addressInput ? addressInput.value.trim() : '',
+      quantity: selectedQty,
+      adset: tracking.adset,
+      sessionId
+    };
+  }
+
+  function sendAbandonedLead(useBeacon = false) {
+    if (orderSubmitted) return;
+    const payload = buildAbandonedPayload();
+    if (!payload) return;
+
+    const sig = `${payload.phone}|${payload.name}|${payload.city}|${payload.address}|${payload.quantity}`;
+    if (sig === lastSentSignature) return;
+    lastSentSignature = sig;
+
+    const json = JSON.stringify(payload);
+    if (useBeacon && navigator.sendBeacon) {
+      const blob = new Blob([json], { type: 'application/json' });
+      navigator.sendBeacon('/api/record-abandoned-lead', blob);
+      return;
+    }
+
+    fetch('/api/record-abandoned-lead', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: json,
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  function scheduleAbandonedLeadCapture(delayMs = 2500) {
     if (orderSubmitted) return;
     clearTimeout(abandonedTimer);
-    abandonedTimer = setTimeout(() => {
-      if (orderSubmitted) return;
-      const phone = phoneInput ? phoneInput.value : '';
-      if (!isValidEgyptPhone(phone)) return;
-
-      const tracking = getTrackingParams();
-      fetch('/api/record-abandoned-lead', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: nameInput ? nameInput.value.trim() : '',
-          phone: normalizeEgyptPhone(phone),
-          city: cityInput ? cityInput.value : '',
-          address: addressInput ? addressInput.value.trim() : '',
-          quantity: selectedQty,
-          adset: tracking.adset,
-          sessionId
-        })
-      }).catch(() => {});
-    }, 3500);
+    abandonedTimer = setTimeout(() => sendAbandonedLead(false), delayMs);
   }
 
   [nameInput, phoneInput, cityInput, addressInput].forEach((el) => {
     if (!el) return;
-    el.addEventListener('input', () => {
+    const onFieldActivity = (isImmediate) => {
       if (!initiatedCheckout) {
         initiatedCheckout = true;
         trackFbq('InitiateCheckout', {
@@ -152,8 +174,22 @@
           num_items: selectedQty
         });
       }
-      scheduleAbandonedLeadCapture();
-    });
+      scheduleAbandonedLeadCapture(isImmediate ? 400 : 2500);
+    };
+    el.addEventListener('input', () => onFieldActivity(false));
+    el.addEventListener('change', () => onFieldActivity(true));
+    el.addEventListener('blur', () => onFieldActivity(true));
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      clearTimeout(abandonedTimer);
+      sendAbandonedLead(true);
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    clearTimeout(abandonedTimer);
+    sendAbandonedLead(true);
   });
 
   // Form Submission
