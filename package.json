@@ -1,0 +1,12 @@
+{
+  "name": "easy-home-spray-mop",
+  "version": "1.0.0",
+  "description": "Easy Home (ايزي هوم) - الموب الرشّاشة (Spray Mop) Arabic COD Funnel & Order Management",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
