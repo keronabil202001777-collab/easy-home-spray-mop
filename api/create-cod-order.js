@@ -50,7 +50,12 @@ module.exports = async function handler(req, res) {
       metadata: JSON.stringify({
         utm_source: body.utm_source || '',
         utm_campaign: body.utm_campaign || '',
-        utm_content: body.utm_content || ''
+        utm_content: body.utm_content || '',
+        campaign_id: body.campaign_id || '',
+        adset_name: body.adset_name || '',
+        adset_id: body.adset_id || '',
+        ad_name: body.ad_name || '',
+        ad_id: body.ad_id || ''
       }),
       customerReference: eventId
     };

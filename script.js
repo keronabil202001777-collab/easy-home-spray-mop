@@ -27,13 +27,43 @@
     return match ? decodeURIComponent(match[1]) : '';
   }
 
+  function cleanParam(val) {
+    const v = String(val || '').trim();
+    return /^(\{\{.*\}\}|__.*__)$/.test(v) ? '' : v;
+  }
+
+  function formatNameAndId(name, id) {
+    if (name && id && name !== id) return `${name} (${id})`;
+    return name || id || '';
+  }
+
   function getTrackingParams() {
     const params = new URLSearchParams(window.location.search);
+    const utmSource = cleanParam(params.get('utm_source'));
+    const campaignName = cleanParam(params.get('campaign_name') || params.get('utm_campaign'));
+    const campaignId = cleanParam(params.get('campaign_id'));
+    const adsetName = cleanParam(params.get('adset_name'));
+    const adsetId = cleanParam(params.get('adset_id') || params.get('adset'));
+    const adName = cleanParam(params.get('ad_name') || params.get('utm_content'));
+    const adId = cleanParam(params.get('ad_id'));
+
+    const adsetLabel = formatNameAndId(adsetName, adsetId);
+    const adLabel = formatNameAndId(adName, adId);
+    const combinedAdset = [
+      adsetLabel ? `Adset: ${adsetLabel}` : '',
+      adLabel ? `Ad: ${adLabel}` : ''
+    ].filter(Boolean).join(' | ');
+
     return {
-      utm_source: params.get('utm_source') || '',
-      utm_campaign: params.get('utm_campaign') || '',
-      utm_content: params.get('utm_content') || '',
-      adset: params.get('adset_name') || params.get('adset') || params.get('utm_content') || '',
+      utm_source: utmSource,
+      utm_campaign: formatNameAndId(campaignName, campaignId),
+      utm_content: adLabel,
+      campaign_id: campaignId,
+      adset_name: adsetName,
+      adset_id: adsetId,
+      ad_name: adName,
+      ad_id: adId,
+      adset: combinedAdset,
       fbc: getCookie('_fbc'),
       fbp: getCookie('_fbp'),
       sourceUrl: window.location.href
