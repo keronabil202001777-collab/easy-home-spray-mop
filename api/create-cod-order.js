@@ -4,6 +4,7 @@ const { sendTelegramNotification, sendDuplicateOrderPrompt } = require('../lib/t
 const { sendMetaCapiPurchase } = require('../lib/meta-capi');
 const { checkDuplicatePhone, invalidateDuplicateCache } = require('../lib/duplicate-checker');
 const { savePendingOrder } = require('../lib/pending-orders-store');
+const { markLeadRecovered } = require('../lib/abandoned-leads-store');
 
 function calculateTotal(quantity) {
   const qty = parseInt(quantity, 10) || 1;
@@ -107,6 +108,7 @@ module.exports = async function handler(req, res) {
     ]);
 
     invalidateDuplicateCache();
+    markLeadRecovered(phone, { registeredToSheet: true });
 
     return res.status(200).json({
       ok: true,

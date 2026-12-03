@@ -1,7 +1,6 @@
 const { toEgyptLocal, isValidEgyptPhone } = require('../lib/phone-utils');
 const { upsertAbandonedLead } = require('../lib/abandoned-leads-store');
 const { sendAbandonedCartAlert } = require('../lib/telegram');
-const { syncOrderToGoogleSheets, PRODUCT_NAME_AR } = require('../lib/google-sheets');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -25,29 +24,12 @@ module.exports = async function handler(req, res) {
       sessionId: String(body.sessionId || '').trim()
     });
 
-    // Only alert once per lead key unless updated significantly
+    // Only alert once per lead key; do NOT write to Google Sheets until Autocomplete is pressed
     if (!record.alertSent) {
       record.alertSent = true;
       upsertAbandonedLead(record);
 
-      await Promise.allSettled([
-        sendAbandonedCartAlert(record),
-        syncOrderToGoogleSheets({
-          webpageModel: 'Missing Order',
-          paymentStatus: 'not Paid',
-          name: record.name || 'عميل لم يكمل الطلب',
-          phone: record.phone,
-          city: record.city,
-          address: record.address,
-          quantity: record.quantity,
-          totalCost: record.quantity === 2 ? 699 : 399,
-          shippingCost: 0,
-          productName: PRODUCT_NAME_AR,
-          adset: record.adset,
-          customerReference: `MISSING-${record.phone}`,
-          metadata: 'Abandoned Lead'
-        })
-      ]);
+      await sendAbandonedCartAlert(record);
     }
 
     return res.status(200).json({ ok: true, key: record.key });
