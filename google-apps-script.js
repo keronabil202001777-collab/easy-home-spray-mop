@@ -107,7 +107,7 @@ function doPost(e) {
       : (isGym
           ? (qty === 1 ? 599 : (qty === 2 ? 999 : qty * 499))
           : (isSprayMop
-              ? (qty === 1 ? 399 : (qty === 2 ? 699 : 699 + (qty - 2) * 350))
+              ? (qty === 1 ? 420 : (qty === 2 ? 699 : 699 + (qty - 2) * 350))
               : (isCamGrip
                   ? (qty * 3500)
                   : (qty === 1 ? 350 : (qty === 2 ? 590 : (qty === 3 ? 799 : qty * 260))))));
@@ -321,7 +321,7 @@ function doGet(e) {
           topBannerText: 'Free Express Shipping Across Egypt — Cash on Delivery After Inspection'
         } : (isSprayMop ? {
           mysteryGiftEnabled: false,
-          price1: 399,
+          price1: 420,
           price2: 699,
           freeShipping: true,
           shippingFee: 0,

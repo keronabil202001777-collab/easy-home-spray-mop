@@ -10,7 +10,7 @@ function calculateTotal(quantity) {
   const qty = parseInt(quantity, 10) || 1;
   if (qty === 2) return 699;
   if (qty >= 3) return 699 + (qty - 2) * 350;
-  return 399;
+  return 420;
 }
 
 module.exports = async function handler(req, res) {

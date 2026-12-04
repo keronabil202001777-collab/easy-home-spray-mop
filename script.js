@@ -84,7 +84,7 @@
   trackFbq('ViewContent', {
     content_name: 'الموب الرشّاشة (Spray Mop) - Easy Home',
     currency: 'EGP',
-    value: 399
+    value: 420
   });
 
   // Gallery thumbnails
@@ -108,7 +108,7 @@
 
   // Bundle selection
   let selectedQty = 1;
-  let selectedPrice = 399;
+  let selectedPrice = 420;
   const bundleCards = document.querySelectorAll('.bundle-card');
   const summaryQtyLabel = document.getElementById('summaryQtyLabel');
   const summaryTotalPrice = document.getElementById('summaryTotalPrice');
@@ -133,7 +133,7 @@
       const radio = card.querySelector('input[type="radio"]');
       if (radio) radio.checked = true;
       const qty = parseInt(card.getAttribute('data-qty') || '1', 10);
-      const price = parseInt(card.getAttribute('data-price') || '399', 10);
+      const price = parseInt(card.getAttribute('data-price') || '420', 10);
       updateBundleUI(qty, price);
     });
   });
