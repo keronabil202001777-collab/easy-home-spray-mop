@@ -8,9 +8,9 @@ const { markLeadRecovered } = require('../lib/abandoned-leads-store');
 
 function calculateTotal(quantity) {
   const qty = parseInt(quantity, 10) || 1;
-  if (qty === 2) return 699;
-  if (qty >= 3) return 699 + (qty - 2) * 350;
-  return 420;
+  if (qty === 2) return 790;
+  if (qty >= 3) return 790 + (qty - 2) * 395;
+  return 450;
 }
 
 module.exports = async function handler(req, res) {

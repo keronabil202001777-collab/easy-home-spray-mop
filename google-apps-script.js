@@ -107,7 +107,7 @@ function doPost(e) {
       : (isGym
           ? (qty === 1 ? 599 : (qty === 2 ? 999 : qty * 499))
           : (isSprayMop
-              ? (qty === 1 ? 420 : (qty === 2 ? 699 : 699 + (qty - 2) * 350))
+              ? (qty === 1 ? 450 : (qty === 2 ? 790 : 790 + (qty - 2) * 395))
               : (isCamGrip
                   ? (qty * 3500)
                   : (qty === 1 ? 350 : (qty === 2 ? 590 : (qty === 3 ? 799 : qty * 260))))));
@@ -321,8 +321,8 @@ function doGet(e) {
           topBannerText: 'Free Express Shipping Across Egypt — Cash on Delivery After Inspection'
         } : (isSprayMop ? {
           mysteryGiftEnabled: false,
-          price1: 420,
-          price2: 699,
+          price1: 450,
+          price2: 790,
           freeShipping: true,
           shippingFee: 0,
           topBannerText: 'شحن مجاني لكل محافظات مصر + المعاينة قبل الدفع + ضمان استبدال ١٤ يوم'
