@@ -80,19 +80,8 @@ module.exports = async function handler(req, res) {
       '';
     const userAgent = req.headers['user-agent'] || '';
 
-    const [sheetsRes, tgRes, capiRes, shopzyRes] = await Promise.allSettled([
+    const [sheetsRes, capiRes, shopzyRes] = await Promise.allSettled([
       syncOrderToGoogleSheets(order),
-      sendTelegramNotification({
-        status: 'طلب جديد (دفع عند الاستلام)',
-        paymentMethod: 'الدفع عند الاستلام (COD)',
-        quantity,
-        totalCost,
-        name,
-        phone,
-        city,
-        address,
-        adset
-      }),
       sendMetaCapiPurchase({
         eventId,
         orderTotal: totalCost,
@@ -109,6 +98,24 @@ module.exports = async function handler(req, res) {
       createShopzyOrder(order)
     ]);
 
+    const shopzyResult =
+      shopzyRes.status === 'fulfilled'
+        ? shopzyRes.value
+        : { success: false, reason: shopzyRes.reason?.message || 'Shopzy error' };
+
+    const tgRes = await sendTelegramNotification({
+      status: 'طلب جديد (دفع عند الاستلام)',
+      paymentMethod: 'الدفع عند الاستلام (COD)',
+      quantity,
+      totalCost,
+      name,
+      phone,
+      city,
+      address,
+      adset,
+      shopzy: shopzyResult
+    }).catch((err) => ({ success: false, reason: err.message }));
+
     invalidateDuplicateCache();
     markLeadRecovered(phone, { registeredToSheet: true });
 
@@ -116,11 +123,12 @@ module.exports = async function handler(req, res) {
       ok: true,
       orderId: eventId,
       totalCost,
+      shopzyOrderId: shopzyResult.orderId || null,
       integrations: {
         sheets: sheetsRes.status === 'fulfilled' ? sheetsRes.value.success : false,
-        telegram: tgRes.status === 'fulfilled' ? tgRes.value.success : false,
+        telegram: Boolean(tgRes?.success),
         capi: capiRes.status === 'fulfilled' ? capiRes.value.success : false,
-        shopzy: shopzyRes.status === 'fulfilled' ? shopzyRes.value.success : false
+        shopzy: Boolean(shopzyResult.success)
       }
     });
   } catch (err) {
