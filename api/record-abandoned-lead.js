@@ -24,6 +24,11 @@ module.exports = async function handler(req, res) {
       sessionId: String(body.sessionId || '').trim()
     });
 
+    // Ignore if this customer already completed their order
+    if (record.recovered) {
+      return res.status(200).json({ ok: true, ignored: true, reason: 'Already ordered' });
+    }
+
     // Only alert once per lead key; do NOT write to Google Sheets until Autocomplete is pressed
     if (!record.alertSent) {
       record.alertSent = true;

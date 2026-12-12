@@ -138,16 +138,15 @@
     });
   });
 
-  // Abandoned Lead Capture (debounced)
+  // Abandoned Lead Capture (only on page close / app switch / home screen)
   const nameInput = document.getElementById('customerName');
   const phoneInput = document.getElementById('customerPhone');
   const cityInput = document.getElementById('customerCity');
   const addressInput = document.getElementById('customerAddress');
   const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  let abandonedTimer = null;
   let orderSubmitted = false;
+  let isSubmitting = false;
   let initiatedCheckout = false;
-
   let lastSentSignature = '';
 
   function buildAbandonedPayload() {
@@ -165,8 +164,8 @@
     };
   }
 
-  function sendAbandonedLead(useBeacon = false) {
-    if (orderSubmitted) return;
+  function sendAbandonedLead() {
+    if (orderSubmitted || isSubmitting) return;
     const payload = buildAbandonedPayload();
     if (!payload) return;
 
@@ -175,10 +174,11 @@
     lastSentSignature = sig;
 
     const json = JSON.stringify(payload);
-    if (useBeacon && navigator.sendBeacon) {
+    if (navigator.sendBeacon) {
       const blob = new Blob([json], { type: 'application/json' });
-      navigator.sendBeacon('/api/record-abandoned-lead', blob);
-      return;
+      if (navigator.sendBeacon('/api/record-abandoned-lead', blob)) {
+        return;
+      }
     }
 
     fetch('/api/record-abandoned-lead', {
@@ -189,15 +189,9 @@
     }).catch(() => {});
   }
 
-  function scheduleAbandonedLeadCapture(delayMs = 2500) {
-    if (orderSubmitted) return;
-    clearTimeout(abandonedTimer);
-    abandonedTimer = setTimeout(() => sendAbandonedLead(false), delayMs);
-  }
-
   [nameInput, phoneInput, cityInput, addressInput].forEach((el) => {
     if (!el) return;
-    const onFieldActivity = (isImmediate) => {
+    const onFieldActivity = () => {
       if (!initiatedCheckout) {
         initiatedCheckout = true;
         trackFbq('InitiateCheckout', {
@@ -206,22 +200,21 @@
           num_items: selectedQty
         });
       }
-      scheduleAbandonedLeadCapture(isImmediate ? 400 : 2500);
     };
-    el.addEventListener('input', () => onFieldActivity(false));
-    el.addEventListener('change', () => onFieldActivity(true));
-    el.addEventListener('blur', () => onFieldActivity(true));
+    el.addEventListener('input', onFieldActivity);
+    el.addEventListener('change', onFieldActivity);
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-      clearTimeout(abandonedTimer);
-      sendAbandonedLead(true);
+      sendAbandonedLead();
     }
   });
   window.addEventListener('pagehide', () => {
-    clearTimeout(abandonedTimer);
-    sendAbandonedLead(true);
+    sendAbandonedLead();
+  });
+  window.addEventListener('beforeunload', () => {
+    sendAbandonedLead();
   });
 
   // Form Submission
@@ -278,6 +271,7 @@
       const eventId = `order_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const tracking = getTrackingParams();
 
+      isSubmitting = true;
       submitBtn.disabled = true;
       submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تسجيل طلبك...';
 
@@ -302,7 +296,6 @@
         }
 
         orderSubmitted = true;
-        clearTimeout(abandonedTimer);
 
         trackFbq('Purchase', {
           currency: 'EGP',
@@ -322,6 +315,7 @@
       } catch (err) {
         showError(err.message || 'تعذر إرسال الطلب، حاولي تاني.');
       } finally {
+        isSubmitting = false;
         submitBtn.disabled = false;
         submitBtn.innerHTML = '<i class="fa-solid fa-check-circle"></i> <span>تأكيد الطلب الآن — الدفع عند الاستلام</span>';
       }
@@ -331,6 +325,8 @@
   if (newOrderBtn) {
     newOrderBtn.addEventListener('click', () => {
       orderSubmitted = false;
+      isSubmitting = false;
+      lastSentSignature = '';
       orderForm.reset();
       orderForm.hidden = false;
       orderSuccess.hidden = true;
