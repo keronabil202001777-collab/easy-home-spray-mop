@@ -1,4 +1,6 @@
 const { runDailyMilestoneCron } = require('../lib/daily-summary');
+const { getFulfillmentStock, getLowStockProducts, formatLowStockAlert } = require('../lib/fulfillment');
+const { sendTelegramMessage } = require('../lib/telegram');
 
 module.exports = async function handler(req, res) {
   const cronSecret = process.env.CRON_SECRET;
@@ -11,7 +13,21 @@ module.exports = async function handler(req, res) {
 
   try {
     const result = await runDailyMilestoneCron(milestone);
-    return res.status(200).json({ ok: true, milestone, success: result.success });
+
+    // Also check low stock (<= 10 pieces) during scheduled milestones
+    let lowStockAlertSent = false;
+    try {
+      const stockRes = await getFulfillmentStock();
+      const lowProducts = getLowStockProducts(stockRes);
+      if (lowProducts.length > 0) {
+        await sendTelegramMessage(formatLowStockAlert(lowProducts));
+        lowStockAlertSent = true;
+      }
+    } catch (stockErr) {
+      console.warn('[CronDailySummary] Low stock check failed:', stockErr.message);
+    }
+
+    return res.status(200).json({ ok: true, milestone, success: result.success, lowStockAlertSent });
   } catch (err) {
     console.error('[CronDailySummary] Error:', err.message);
     return res.status(500).json({ ok: false, error: err.message });

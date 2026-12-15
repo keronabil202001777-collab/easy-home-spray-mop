@@ -1,6 +1,12 @@
 const { toEgyptLocal, isValidEgyptPhone } = require('../lib/phone-utils');
 const { syncOrderToGoogleSheets, PRODUCT_NAME_AR } = require('../lib/google-sheets');
-const { sendTelegramNotification, sendDuplicateOrderPrompt } = require('../lib/telegram');
+const {
+  sendOrderToFulfillment,
+  getFulfillmentStock,
+  getLowStockProducts,
+  formatLowStockAlert
+} = require('../lib/fulfillment');
+const { sendTelegramNotification, sendTelegramMessage, sendDuplicateOrderPrompt } = require('../lib/telegram');
 const { sendMetaCapiPurchase } = require('../lib/meta-capi');
 const { checkDuplicatePhone, invalidateDuplicateCache } = require('../lib/duplicate-checker');
 const { savePendingOrder } = require('../lib/pending-orders-store');
@@ -79,8 +85,9 @@ module.exports = async function handler(req, res) {
       '';
     const userAgent = req.headers['user-agent'] || '';
 
-    const [sheetsRes, capiRes] = await Promise.allSettled([
+    const [sheetsRes, fulfillmentRes, capiRes] = await Promise.allSettled([
       syncOrderToGoogleSheets(order),
+      sendOrderToFulfillment(order),
       sendMetaCapiPurchase({
         eventId,
         orderTotal: totalCost,
@@ -96,6 +103,10 @@ module.exports = async function handler(req, res) {
       })
     ]);
 
+    const fulfillmentVal = fulfillmentRes.status === 'fulfilled'
+      ? fulfillmentRes.value
+      : { success: false, reason: fulfillmentRes.reason?.message || 'Fulfillment error' };
+
     const tgRes = await sendTelegramNotification({
       status: 'طلب جديد (دفع عند الاستلام)',
       paymentMethod: 'الدفع عند الاستلام (COD)',
@@ -105,8 +116,23 @@ module.exports = async function handler(req, res) {
       phone,
       city,
       address,
-      adset
+      adset,
+      fulfillmentOrderNumber: fulfillmentVal.success ? fulfillmentVal.orderNumber : '',
+      fulfillmentError: !fulfillmentVal.success ? fulfillmentVal.reason : ''
     }).catch((err) => ({ success: false, reason: err.message }));
+
+    // Check low stock (<= 10 pieces) after successful fulfillment order
+    if (fulfillmentVal.success) {
+      try {
+        const stockRes = await getFulfillmentStock();
+        const lowProducts = getLowStockProducts(stockRes);
+        if (lowProducts.length > 0) {
+          await sendTelegramMessage(formatLowStockAlert(lowProducts));
+        }
+      } catch (stockErr) {
+        console.warn('[CreateCodOrder] Low stock check failed:', stockErr.message);
+      }
+    }
 
     invalidateDuplicateCache();
     markLeadRecovered(phone, { registeredToSheet: true });
@@ -115,8 +141,10 @@ module.exports = async function handler(req, res) {
       ok: true,
       orderId: eventId,
       totalCost,
+      fulfillmentOrderNumber: fulfillmentVal.success ? fulfillmentVal.orderNumber : null,
       integrations: {
         sheets: sheetsRes.status === 'fulfilled' ? sheetsRes.value.success : false,
+        fulfillment: Boolean(fulfillmentVal.success),
         telegram: Boolean(tgRes?.success),
         capi: capiRes.status === 'fulfilled' ? capiRes.value.success : false
       }
