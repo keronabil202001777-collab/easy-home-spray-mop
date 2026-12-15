@@ -5,7 +5,6 @@ const { sendMetaCapiPurchase } = require('../lib/meta-capi');
 const { checkDuplicatePhone, invalidateDuplicateCache } = require('../lib/duplicate-checker');
 const { savePendingOrder } = require('../lib/pending-orders-store');
 const { markLeadRecovered } = require('../lib/abandoned-leads-store');
-const { createShopzyOrder } = require('../lib/shopzy');
 
 function calculateTotal(quantity) {
   const qty = parseInt(quantity, 10) || 1;
@@ -80,7 +79,7 @@ module.exports = async function handler(req, res) {
       '';
     const userAgent = req.headers['user-agent'] || '';
 
-    const [sheetsRes, capiRes, shopzyRes] = await Promise.allSettled([
+    const [sheetsRes, capiRes] = await Promise.allSettled([
       syncOrderToGoogleSheets(order),
       sendMetaCapiPurchase({
         eventId,
@@ -94,14 +93,8 @@ module.exports = async function handler(req, res) {
         fbc: body.fbc || '',
         fbp: body.fbp || '',
         sourceUrl: body.sourceUrl || ''
-      }),
-      createShopzyOrder(order)
+      })
     ]);
-
-    const shopzyResult =
-      shopzyRes.status === 'fulfilled'
-        ? shopzyRes.value
-        : { success: false, reason: shopzyRes.reason?.message || 'Shopzy error' };
 
     const tgRes = await sendTelegramNotification({
       status: 'طلب جديد (دفع عند الاستلام)',
@@ -112,8 +105,7 @@ module.exports = async function handler(req, res) {
       phone,
       city,
       address,
-      adset,
-      shopzy: shopzyResult
+      adset
     }).catch((err) => ({ success: false, reason: err.message }));
 
     invalidateDuplicateCache();
@@ -123,12 +115,10 @@ module.exports = async function handler(req, res) {
       ok: true,
       orderId: eventId,
       totalCost,
-      shopzyOrderId: shopzyResult.orderId || null,
       integrations: {
         sheets: sheetsRes.status === 'fulfilled' ? sheetsRes.value.success : false,
         telegram: Boolean(tgRes?.success),
-        capi: capiRes.status === 'fulfilled' ? capiRes.value.success : false,
-        shopzy: Boolean(shopzyResult.success)
+        capi: capiRes.status === 'fulfilled' ? capiRes.value.success : false
       }
     });
   } catch (err) {

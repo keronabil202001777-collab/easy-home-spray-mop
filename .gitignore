@@ -6,3 +6,5 @@ daily-summary-state.json
 pending-orders.json
 abandoned-leads.json
 *.log
+
+.vercel
